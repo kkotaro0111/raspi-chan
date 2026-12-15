@@ -7,10 +7,10 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from private_io import DATA, save_json
-from web_search import search
+from raspi_chan.private_io import DATA, save_json
+from raspi_chan.web_search import search
 
-FILE = Path(__file__).with_name('keywords.txt')
+FILE = Path(__file__).resolve().parents[1] / 'keywords.txt'
 STATE = DATA / 'keyword_history.json'
 
 

@@ -1,14 +1,14 @@
 """Explicit web mode for chat.sh. Only the question leaves the device."""
 import subprocess
 import os
-from private_io import run_prompt
+from raspi_chan.private_io import run_prompt
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def clean(value):
@@ -83,7 +83,7 @@ def generate(prompt):
         raise ValueError("質問の先頭にスラッシュは使えません")
     args = [str(ROOT / "runtime/llama-cli"), "-m", str(ROOT / "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"),
             "-ngl","0","-t","3","-c","1024","-n","128","--temp","0","--offline",
-            "--grammar-file",str(ROOT/"japanese.gbnf"),"--chat-template-file",str(ROOT/"japanese.jinja"),
+            "--grammar-file",str(ROOT/"prompts/japanese.gbnf"),"--chat-template-file",str(ROOT/"prompts/japanese.jinja"),
             "-sys","自然な日本語で簡潔に答えてください。"]
     env = dict(os.environ, LD_LIBRARY_PATH=str(ROOT/"runtime"))
     result = run_prompt(args, prompt, 180, env)

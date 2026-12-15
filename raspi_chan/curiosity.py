@@ -1,14 +1,14 @@
 """Choose public search terms locally. Never send conversation or model output."""
 import json
-from private_io import DATA, save_json
+from raspi_chan.private_io import DATA, save_json
 import random
 import re
 import sys
 import time
 from urllib.parse import urlsplit
 
-from web_search import search
-import keyword_search
+from raspi_chan.web_search import search
+from raspi_chan import keyword_search
 
 STATE = DATA / 'curiosity.json'
 INTERVAL = 30 * 60
@@ -97,7 +97,7 @@ def discover(history, scores=None, interval=INTERVAL):
 
 
 def next_thought(history, model, budget, stop, online, plan=None, interval=INTERVAL):
-    from mind import create
+    from raspi_chan.mind import create
     start = time.monotonic()
     source = None
     if online and not stop.is_set():

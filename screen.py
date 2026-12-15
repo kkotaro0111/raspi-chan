@@ -10,13 +10,13 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
-from settings import Settings, load_settings
-from private_io import prepare_data
-from keyword_search import KeywordText
-from mind import recall, remember, valid
-from curiosity import next_thought, INTERESTS
-from disposition import Disposition, motion
-from kms import private_display
+from raspi_chan.settings import Settings, load_settings
+from raspi_chan.private_io import prepare_data
+from raspi_chan.keyword_search import KeywordText
+from raspi_chan.mind import recall, remember, valid
+from raspi_chan.curiosity import next_thought, INTERESTS
+from raspi_chan.disposition import Disposition, motion
+from raspi_chan.kms import private_display
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'assets'))
@@ -212,7 +212,9 @@ def parse_options(argv=None):
 def main():
     args, settings = parse_options()
     if args.preview:
-        render(next(iter(reversed(recall())),'')).save(ROOT/'preview.png')
+        preview = ROOT / 'local/preview'
+        preview.mkdir(mode=0o700, parents=True, exist_ok=True)
+        render(next(iter(reversed(recall())),'')).save(preview/'preview.png')
         return
     for sig in (signal.SIGTERM,signal.SIGINT):
         signal.signal(sig,lambda *_:STOP.set())

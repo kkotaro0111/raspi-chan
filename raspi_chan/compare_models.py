@@ -1,7 +1,7 @@
 """Run the same two sample prompts on each installed model, without saving results."""
 import sys
 import time
-from mind import infer, valid
+from raspi_chan.mind import infer, valid
 
 for model in sys.argv[1:] or ['0.5', '1.5']:
     history = []

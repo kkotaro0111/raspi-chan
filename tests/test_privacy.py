@@ -4,9 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from private_io import save_json, run_prompt
+from raspi_chan.private_io import save_json, run_prompt
 import screen
-import web_search
+from raspi_chan import web_search
 
 
 class PrivacyTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class PrivacyTests(unittest.TestCase):
         def check(args, **kwargs):
             self.assertNotIn(message, ' '.join(args))
             self.assertEqual(os.read(kwargs['pass_fds'][0], 1024).decode(), message)
-        with patch('private_io.subprocess.run', side_effect=check):
+        with patch('raspi_chan.private_io.subprocess.run', side_effect=check):
             run_prompt(['cli'],message,1)
 
     def test_file_mode_and_symlink(self):

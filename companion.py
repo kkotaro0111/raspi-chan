@@ -7,9 +7,9 @@ import sys
 import time
 from datetime import datetime
 
-from web_search import generate
+from raspi_chan.web_search import generate
 
-from mind import create
+from raspi_chan.mind import create
 
 def active(hour):
     return 9 <= hour < 21

@@ -99,10 +99,11 @@ Raspberry Pi 4 メモリ
 
 ## 構成
 
-- screen.py、kms.py、kms.c が描画を担当します。
-- mind.py、monologue.gbnf が生成・重複判定を行います。
-- disposition.py、personality.py が気分・興味・仕草を制御します。
-- curiosity.py、web_search.py が任意の外部検索を担当します。
+- 直下に起動・セットアップ用のコマンドと設定ファイルがあります。HDMI 表示は `screen.py`、ターミナルでの独り言は `companion.py` が入口です。
+- `raspi_chan/` に生成、検索、性格、画面出力などの内部処理をまとめています。モデルの比較は直下で `python3 -m raspi_chan.compare_models` を実行します。
+- `prompts/` に生成文の文法とチャット用テンプレートがあります。
+- `tests/` に自動テストがあります。直下で `python3 -m unittest` を実行します。
+- `data/` は発話・検索履歴などの保存先です。`./screen.py --preview` の画像は `local/preview/preview.png` に出力します。どちらのディレクトリも Git 管理対象外です。
 
 ## 開発と配布
 

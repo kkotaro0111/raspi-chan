@@ -2,9 +2,9 @@ import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest.mock import patch
-from disposition import Disposition, HALF_LIFE, MOOD_SECONDS, motion
-from curiosity import choose, INTERESTS
-from mind import prompt_for
+from raspi_chan.disposition import Disposition, HALF_LIFE, MOOD_SECONDS, motion
+from raspi_chan.curiosity import choose, INTERESTS
+from raspi_chan.mind import prompt_for
 from screen import indicator
 
 

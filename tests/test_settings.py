@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from private_io import prepare_data, HISTORY
-from settings import Settings, load_settings
+from raspi_chan.private_io import prepare_data, HISTORY
+from raspi_chan.settings import Settings, load_settings
 import screen
 
 
@@ -17,7 +17,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_defaults(self):
         self.assertEqual(load_settings(self.path), Settings())
-        self.assertEqual(load_settings(Path(__file__).with_name('config.example.toml')), Settings())
+        self.assertEqual(load_settings(Path(__file__).resolve().parents[1] / 'config.example.toml'), Settings())
         with patch('screen.load_settings', return_value=Settings()):
             self.assertTrue(screen.parse_options(['--web'])[0].web)
 

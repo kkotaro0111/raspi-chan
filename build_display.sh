@@ -8,5 +8,5 @@ if [[ ! -f assets/usr/include/xf86drmMode.h ]]; then
     echo '7871c74757d8d000c900dbbdb0e81a2665893fcab1704b6019953529bb4c0f4a  assets/libdrm-dev.deb' | sha256sum -c -
     dpkg-deb -x assets/libdrm-dev.deb assets
 fi
-gcc -shared -fPIC -O2 -Wall -Wextra -Iassets/usr/include -Iassets/usr/include/libdrm kms.c -l:libdrm.so.2 -o assets/kms.so.new
+gcc -shared -fPIC -O2 -Wall -Wextra -Iassets/usr/include -Iassets/usr/include/libdrm raspi_chan/kms.c -l:libdrm.so.2 -o assets/kms.so.new
 mv assets/kms.so.new assets/kms.so

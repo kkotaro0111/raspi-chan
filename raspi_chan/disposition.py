@@ -1,10 +1,10 @@
 """Time-based preferences and mood for the HDMI companion."""
 import json
-from private_io import DATA, save_json
+from raspi_chan.private_io import DATA, save_json
 import math
 import random
 import sys
-from personality import expression
+from raspi_chan.personality import expression
 
 STATE = DATA / 'disposition.json'
 MOODS = ('穏やか', 'ごきげん', '好奇心')

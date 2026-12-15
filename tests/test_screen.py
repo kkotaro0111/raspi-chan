@@ -3,8 +3,8 @@ from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from screen import lines, render, rgb565, Image
-from mind import create, recall, remember, valid, prompt_for
-from personality import expression
+from raspi_chan.mind import create, recall, remember, valid, prompt_for
+from raspi_chan.personality import expression
 
 
 class DisplayTests(unittest.TestCase):
@@ -39,23 +39,23 @@ class GenerationTests(unittest.TestCase):
         self.assertFalse(valid('雲のかけらを拾ったよ。',['雲のかけらを拾った。'],16))
         self.assertTrue(valid('雲のかけらを拾った。',[],16))
 
-    @patch('mind.infer',side_effect=['どうするか。','虹の色がきれいだな。'])
+    @patch('raspi_chan.mind.infer',side_effect=['どうするか。','虹の色がきれいだな。'])
     def test_retry(self, infer):
         self.assertEqual(create([]),'虹の色がきれいだな。')
         self.assertEqual(infer.call_count,2)
 
-    @patch('mind.infer',return_value='質問です。')
+    @patch('raspi_chan.mind.infer',return_value='質問です。')
     def test_no_fallback(self, infer):
         self.assertEqual(create([]),'')
         self.assertEqual(infer.call_count,2)
 
-    @patch('mind.infer',side_effect=TimeoutError)
+    @patch('raspi_chan.mind.infer',side_effect=TimeoutError)
     def test_timeout(self, infer):
         self.assertEqual(create([]),'')
 
-    @patch('mind.random.random',return_value=0)
+    @patch('raspi_chan.mind.random.random',return_value=0)
     def test_memory(self, _):
-        with TemporaryDirectory() as d, patch('mind.MEMORY',Path(d)/'history.json'):
+        with TemporaryDirectory() as d, patch('raspi_chan.mind.MEMORY',Path(d)/'history.json'):
             history = recall()
             for n in range(26):
                 remember(history,'光と音の記憶だ。')

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 @contextmanager
 def private_display():
-    lib = ctypes.CDLL(str(Path(__file__).resolve().parent/'assets/kms.so'))
+    lib = ctypes.CDLL(str(Path(__file__).resolve().parents[1]/'assets/kms.so'))
     connector = int(Path('/sys/class/drm/card1-HDMI-A-1/connector_id').read_text())
     with open('/dev/dri/card1','r+b',buffering=0) as device:
         fd = device.fileno()

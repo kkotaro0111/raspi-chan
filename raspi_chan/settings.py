@@ -15,7 +15,7 @@ class Settings:
     name: str = ''
 
 
-def load_settings(path=Path(__file__).with_name('config.toml')):
+def load_settings(path=Path(__file__).resolve().parents[1] / 'config.toml'):
     if path.is_symlink():
         raise ValueError('config.toml')
     try:

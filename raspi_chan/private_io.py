@@ -29,7 +29,7 @@ def run_prompt(args, prompt, timeout, env=None):
 
 
 
-DATA = Path(__file__).resolve().parent / 'data'
+DATA = Path(__file__).resolve().parents[1] / 'data'
 HISTORY = ('thoughts.json', 'curiosity.json', 'keyword_history.json', 'disposition.json')
 
 

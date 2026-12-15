@@ -4,9 +4,9 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-import keyword_search as k
-import curiosity
-from mind import valid
+from raspi_chan import keyword_search as k
+from raspi_chan import curiosity
+from raspi_chan.mind import valid
 
 ROWS = [('東京スカイツリー', '世界一の高さ634mの秘密。', 'https://example.org/')]
 
@@ -21,7 +21,7 @@ class KeywordTests(unittest.TestCase):
         self.addCleanup(config.stop)
         k.FILE.write_text('# 無効\n@percent=100\n東京スカイツリー 高さ\n')
 
-    @patch('keyword_search.search',return_value=ROWS)
+    @patch('raspi_chan.keyword_search.search',return_value=ROWS)
     def test_search(self,search):
         src=k.discover()
         self.assertTrue(k.grounded('東京スカイツリーの高さは634m。',src))
@@ -32,27 +32,27 @@ class KeywordTests(unittest.TestCase):
         search.assert_called_once_with('東京スカイツリー 高さ')
         self.assertEqual(k.STATE.stat().st_mode & 0o777,0o600)
 
-    @patch('keyword_search.search',return_value=ROWS)
+    @patch('raspi_chan.keyword_search.search',return_value=ROWS)
     def test_online(self,search):
-        with patch('mind.infer',return_value='東京スカイツリーの高さは634m。'):
+        with patch('raspi_chan.mind.infer',return_value='東京スカイツリーの高さは634m。'):
             result=curiosity.next_thought(['秘密'], '1.5',55,Event(),True)
         self.assertIsInstance(result,k.KeywordText)
         self.assertTrue(valid(result,[],19,True))
         self.assertEqual(k.load()[-1]['candidate'],result)
 
-    @patch('keyword_search.search')
+    @patch('raspi_chan.keyword_search.search')
     def test_skip(self,search):
-        with patch('mind.create',return_value=''):
+        with patch('raspi_chan.mind.create',return_value=''):
             curiosity.next_thought([], '1.5',55,Event(),False)
         for line in ['# 風鈴','@percent=0\n雨','@minutes=0\n雨','https://example.org','a@example.org']:
             k.FILE.write_text(line)
             self.assertIsNone(k.discover())
         search.assert_not_called()
 
-    @patch('keyword_search.search',return_value=[])
+    @patch('raspi_chan.keyword_search.search',return_value=[])
     def test_chance_reload(self,search):
         k.FILE.write_text('@percent=20\n花びら\n花びら\n')
-        with patch('keyword_search.random.random',return_value=.21):
+        with patch('raspi_chan.keyword_search.random.random',return_value=.21):
             k.discover()
         search.assert_not_called()
         k.FILE.write_text('@percent=100\n野菜\n')

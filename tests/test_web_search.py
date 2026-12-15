@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-import web_search as web
+from raspi_chan import web_search as web
 
 
 class SearchTests(unittest.TestCase):
