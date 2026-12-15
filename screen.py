@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+import argparse
+import fcntl
+import random
+import signal
+import sys
+import time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+from companion import active
+from mind import recall, remember, valid
+from curiosity import next_thought, INTERESTS
+from disposition import Disposition, motion
+from kms import private_display
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / 'assets'))
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+FONT = ROOT / 'assets/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
+INK = '#102d36'
+PAPER = '#fff8e4'
+SIZE = (1280, 720)
+STOP = Event()
+
+
+def lines(text):
+    # Balance the lines, preferring breaks after punctuation.
+    if len(text) <= 10:
+        return [text]
+    n = (len(text)+9)//10
+    cuts = [i for i in range(max(1, len(text)-10*(n-1)), 11)
+            if text[i] not in '、。！？っゃゅょー」…' and text[i-1] not in '「']
+    i = min(cuts, key=lambda k: abs(k-len(text)/n) - 3*(text[k-1] in '、。')) if cuts else 10
+    return [text[:i]] + lines(text[i:])
+
+
+def face(blink, mood, gaze, angle, dots):
+    img = Image.new('RGB',(400,540),INK)
+    sprout = Image.new('RGBA',(164,120))
+    leaf = ImageDraw.Draw(sprout)
+    leaf.line((82,115,82,60),'#90e8bf',10)
+    leaf.ellipse((26,36,82,75),'#90e8bf')
+    leaf.ellipse((82,21,141,71),'#f4c86a')
+    sprout = sprout.rotate(angle,center=(82,98),resample=Image.Resampling.BILINEAR)
+    img.paste(sprout,(136,130),sprout)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((52,220,388,503), 112, '#90e8bf')
+    for center in (151,289):
+        x = center + gaze
+        if blink:
+            d.rounded_rectangle((x-21,348,x+21,358), 5, INK)
+        elif mood == 1:
+            d.arc((x-24,334,x+24,384),180,360,INK,10)
+        else:
+            d.rounded_rectangle((x-15,318,x+15,376), 15, INK)
+            d.ellipse((x-7,326,x+3,336), PAPER)
+        cx = center + (26 if center>220 else -26)
+        d.rounded_rectangle((cx-22,399,cx+22,414), 8, '#fb9682')
+    if mood == 2:
+        d.ellipse((205,391,235,423),INK)
+    else:
+        d.arc((184,357,256,420),18,162,INK,10)
+    if dots >= 0:
+        for i in range(3):
+            x = 320+28*i
+            y = 155-7*(dots==i)
+            d.ellipse((x-7,y-7,x+7,y+7), '#f4c86a' if dots==i else '#63878a')
+    return img.crop((0,110,400,540))
+
+
+def background(text):
+    img = Image.new('RGB',SIZE,INK)
+    if not text:
+        return img
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((455,122,1235,598), 72, PAPER)
+    d.polygon([(402,370),(474,318),(474,390)],PAPER)
+    rows = lines(text)
+    font = ImageFont.truetype(str(FONT), 68)
+    for j,row in enumerate(rows):
+        d.text((500,360+(j-(len(rows)-1)/2)*98),row,font=font,fill=INK,
+               anchor='lm',stroke_width=1)
+    return img
+
+
+def render(text, blink=False, mood=0):
+    img = background(text)
+    img.paste(face(blink,mood,0,0,-1),(0 if text else 420,110))
+    return img
+
+
+def packed(img):
+    r,g,b = img.split()
+    lo = ImageChops.add(b.point(lambda x:x>>3),g.point(lambda x:(x&28)<<3))
+    hi = ImageChops.add(r.point(lambda x:x&248),g.point(lambda x:x>>5))
+    return Image.merge('LA',(lo,hi))
+
+
+def rgb565(img):
+    return packed(img).tobytes()
+
+
+def show(present, seconds, model, online):
+    history = recall()
+    traits = Disposition(INTERESTS)
+    if not traits.updated:
+        for item in history[-8:]:
+            traits.observe(item, time.time())
+    pool = ThreadPoolExecutor(max_workers=1)
+
+    def submit(budget):
+        plan = traits.plan(time.time())
+        return pool.submit(next_thought,history.copy(),model,budget,STOP,online,plan)
+
+    last = None
+    future = None
+    started = time.monotonic()
+    previous = None
+    while not STOP.is_set():
+        now = time.monotonic()
+        hour = time.localtime().tm_hour
+        awake = active(hour)
+        if awake != last:
+            last = awake
+            due = now
+            text = ''
+            base = packed(background(text))
+            previous = None
+            blink_at = now+random.uniform(3,6)
+            closed = not awake
+            future = submit(55) if awake else None
+        if awake and due <= now and future.done():
+            try:
+                candidate = future.result()
+            except Exception as exc:
+                print(type(exc).__name__,flush=True)
+                candidate = ''
+            text = candidate if valid(candidate, history, hour) else ''
+            if text:
+                remember(history,text)
+                traits.observe(text,time.time())
+            print(time.strftime('%H:%M:%S'),model,"[displayed]" if text else "[silent]",flush=True)
+            due = now+seconds
+            future = submit(min(55,max(12,seconds-1)))
+            base = packed(background(text))
+            previous = None
+        if awake and now >= blink_at:
+            closed = not closed
+            blink_at = now + (0.18 if closed else random.uniform(3,6))
+        t = now-started
+        mood = traits.mood if awake and time.time()<traits.until else 0
+        gaze, angle, bob = motion(t,mood) if awake else (0,0,0)
+        dots = int(t*3)%3 if awake and not text and not future.done() else -1
+        pose = (closed,mood,gaze,angle,dots,bob)
+        if pose != previous:
+            frame = base.copy()
+            frame.paste(packed(face(*pose[:5])),(0 if text else 420,110+bob))
+            present(frame.tobytes())
+            previous = pose
+        STOP.wait(max(.01, .1-(time.monotonic()-now)) if awake else 2)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--seconds',type=int,default=60)
+    parser.add_argument('--model',choices=['0.5','1.5'],default='1.5')
+    parser.add_argument('--web',action='store_true',help='自動Web検索を有効にする')
+    parser.add_argument('--preview',action='store_true')
+    args = parser.parse_args()
+    if args.preview:
+        render(next(iter(reversed(recall())),'')).save(ROOT/'preview.png')
+        return
+    if args.seconds < 5:
+        parser.error('5秒以上を指定してください')
+    for sig in (signal.SIGTERM,signal.SIGINT):
+        signal.signal(sig,lambda *_:STOP.set())
+    with open('/dev/fb0','rb',buffering=0) as dev:
+        fcntl.flock(dev,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        with private_display() as present:
+            show(present,args.seconds,args.model,args.web)
+
+
+if __name__ == '__main__':
+    main()

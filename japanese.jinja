@@ -1,0 +1,13 @@
+{%- for message in messages -%}
+{{- '<|im_start|>' + message.role + '\n' + message.content -}}
+{%- if message.role == 'user' -%}
+{{- '\n必ず日本語で答えてください。' -}}
+{%- endif -%}
+{{- '<|im_end|>\n' -}}
+{%- if message.role == "system" -%}
+{{- "<|im_start|>user\nWhat is snow?\n必ず日本語で答えてください。<|im_end|>\n<|im_start|>assistant\n雪は、空から降る氷の結晶です。<|im_end|>\n" -}}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- '<|im_start|>assistant\n' -}}
+{%- endif -%}

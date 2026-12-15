@@ -1,0 +1,121 @@
+"""Generate local, short Japanese thoughts. Only displayed text enters memory."""
+from datetime import datetime
+from difflib import SequenceMatcher
+import json
+from private_io import save_json, run_prompt
+import os
+from pathlib import Path
+import random
+import re
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+MEMORY = ROOT / 'thoughts.json'
+PERSONA = 'ぼくは双葉の妖精。小さな光や音を集めるのが好き。日本語で素朴につぶやく。'
+META = re.compile('常体|敬語|十五文字|参考資料|資料による|プロンプト|指示に|文字以内')
+PERIODS = ('朝', '昼', '午後', '夕方', '夜')
+
+
+def period(hour):
+    return PERIODS[sum(hour >= h for h in (12, 14, 17, 19))]
+
+
+def temperature():
+    try:
+        return round(int(Path('/sys/class/thermal/thermal_zone0/temp').read_text())/1000)
+    except (ValueError, OSError):
+        return None
+
+
+def recall():
+    try:
+        data = json.loads(MEMORY.read_text())
+        if isinstance(data, list):
+            return [s for s in data if isinstance(s, str) and not META.search(s) and re.fullmatch('[ぁ-んァ-ヴー一-龥々、]{3,24}。',s)][-24:]
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def remember(history, text):
+    history[:] = (history + [text])[-24:]
+    try:
+        save_json(MEMORY, history)
+    except OSError as e:
+        print('memory:', e, file=sys.stderr)
+
+
+def valid(text, history, hour):
+    if META.search(text) or not re.fullmatch('[ぁ-んァ-ヴー一-龥々、]{5,24}。', text):
+        return False
+    if not re.search('[ぁ-ん]', text[:5]) or text.startswith(('、','っ','ー')):
+        return False
+    if re.search('あなた|君は|私|わたし|しました|でした|おやすみ|です|ます|ください|ですか|しようか|ません|独り言|質問|出力|日本語|翻訳|口調|一言|考えて|こんにちは|[这说爱们个时风叶]|(.{4,})\\1|、。|、、', text):
+        return False
+    if len(text) == 25 and not re.search('[ぁ-ん]。$',text):
+        return False
+    if text.endswith(('置かせ。','させ。','を。','か。','が。','の。','で。','と。','は。','に。')):
+        return False
+    for word in PERIODS:
+        if word in text and word != period(hour):
+            return False
+    def core(s):
+        return re.sub('ぼくの|ぼくは|[、。]', '', s)
+    return all(SequenceMatcher(None,core(text),core(old)).ratio() < .68 for old in history)
+
+
+def prompt_for(history, retry, plan=None):
+    now = datetime.now()
+    temp = temperature()
+    context = f'状況【{period(now.hour)} {now:%H:%M}'
+    if temp is not None and (not plan or random.random() < .2):
+        context += f' 体感={"ぽかぽか" if temp >= 50 else "ほんのり暖かい"}'
+    context += "】"
+    if plan:
+        focus = plan["focus"]
+        mood = plan["mood"]
+        if retry:
+            return f'{focus}を思い浮かべて、短く一言。'
+        if history and random.random() < .25:
+            context += f'記憶「{random.choice(history[-6:])}」'
+        return context + f'気分は{mood}。{focus}から連想した景色を短い一文で描いて。'
+    if history and not retry and random.random() < .45:
+        context += f'前の記憶「{random.choice(history[-6:])}」から別のことを連想。'
+    angle = random.choice(['空想','小さな発見','好きなもの','気になる音','今の気分','思いついた遊び'])
+    return context + f'{angle}を想像し、五感の描写を入れて詩的な一文を短く書いて。'
+
+
+def infer(prompt, model, timeout):
+    args = [str(ROOT/'runtime/llama-cli'), '-m', str(ROOT/f'models/qwen2.5-{model}b-instruct-q4_k_m.gguf'),
+            '-ngl','0','-t','3','-c','1024','-n','52','--offline','--temp','0.85',
+            '--grammar-file',str(ROOT/'monologue.gbnf'),'-sys',PERSONA]
+    env = dict(os.environ, LD_LIBRARY_PATH=str(ROOT/'runtime'))
+    result = run_prompt(args, prompt, timeout, env)
+    turn = result.stdout.partition('\n> ')[2].partition('\n')[2]
+    return turn.split('[ Prompt:',1)[0].split('Exiting...',1)[0].strip()
+
+
+def create(history, model='0.5', budget=55, stop=None, source=None, plan=None):
+    end = time.monotonic()+budget
+    for attempt in range(2):
+        if (stop and stop.is_set()) or end-time.monotonic() < 4:
+            break
+        try:
+            if source:
+                subject = source['subject']
+                prompt = (f"読んだこと「{source['note']}」"
+                          f"{subject}のある風景を短く描写。{subject}の語を使い、一文で。")
+            else:
+                prompt = prompt_for(history,attempt,plan)
+            text = infer(prompt, model, end-time.monotonic())
+        except (OSError,subprocess.SubprocessError) as e:
+            print('generation:',type(e).__name__,file=sys.stderr)
+            break
+        if (text.rstrip("。") not in prompt + PERSONA
+                and (not source or source['subject'] in text)
+                and valid(text, history, datetime.now().hour)):
+            return text
+        print('rejected',file=sys.stderr)
+    return ''
