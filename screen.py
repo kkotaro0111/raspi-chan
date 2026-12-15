@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 from companion import active
+from keyword_search import KeywordText
 from mind import recall, remember, valid
 from curiosity import next_thought, INTERESTS
 from disposition import Disposition, motion
@@ -138,7 +139,8 @@ def show(present, seconds, model, online):
             except Exception as exc:
                 print(type(exc).__name__,flush=True)
                 candidate = ''
-            text = candidate if valid(candidate, history, hour) else ''
+            practical = isinstance(candidate, KeywordText)
+            text = candidate if valid(candidate, history, hour, practical) else ''
             if text:
                 remember(history,text)
                 traits.observe(text,time.time())

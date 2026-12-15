@@ -29,3 +29,7 @@
 !/test_screen.py
 !/test_web_search.py
 !/web_search.py
+!/keywords.example.txt
+!/keyword_search.py
+!/practical.gbnf
+!/test_keywords.py

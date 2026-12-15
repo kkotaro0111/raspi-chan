@@ -9,6 +9,9 @@ import mind
 
 class CuriosityTests(unittest.TestCase):
     def setUp(self):
+        keyword = patch("curiosity.keyword_search.discover",return_value=None)
+        keyword.start()
+        self.addCleanup(keyword.stop)
         d = TemporaryDirectory()
         self.addCleanup(d.cleanup)
         state = patch.object(c,'STATE',Path(d.name)/'search.json')

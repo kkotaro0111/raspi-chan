@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from web_search import search
+import keyword_search
 
 STATE = Path(__file__).resolve().parent / 'curiosity.json'
 INTERVAL = 30 * 60
@@ -102,11 +103,21 @@ def next_thought(history, model, budget, stop, online, plan=None):
     source = None
     if online and not stop.is_set():
         try:
-            source = discover(history, (plan or {}).get("scores"))
+            source = keyword_search.discover()
+            if source is None:
+                source = discover(history, (plan or {}).get("scores"))
         except Exception as exc:
             print('search unavailable:',type(exc).__name__,file=sys.stderr)
     remaining = budget-(time.monotonic()-start)
     text = create(history,model,remaining,stop,source,plan=plan)
+    if source and source.get('keyword'):
+        if text:
+            try:
+                keyword_search.record(source, text)
+            except (OSError, ValueError):
+                print('keyword log unavailable', file=sys.stderr)
+            return keyword_search.KeywordText(text)
+        return ''
     if source and text:
         source['candidate'] = text
         rows = load()
