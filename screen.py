@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import fcntl
+import math
 import random
 import signal
 import sys
@@ -38,7 +39,7 @@ def lines(text):
     return [text[:i]] + lines(text[i:])
 
 
-def face(blink, mood, gaze, angle, dots):
+def face(blink, mood, gaze, angle):
     img = Image.new('RGB',(400,540),INK)
     sprout = Image.new('RGBA',(164,120))
     leaf = ImageDraw.Draw(sprout)
@@ -64,12 +65,21 @@ def face(blink, mood, gaze, angle, dots):
         d.ellipse((205,391,235,423),INK)
     else:
         d.arc((184,357,256,420),18,162,INK,10)
-    if dots >= 0:
-        for i in range(3):
-            x = 320+28*i
-            y = 155-7*(dots==i)
-            d.ellipse((x-7,y-7,x+7,y+7), '#f4c86a' if dots==i else '#63878a')
     return img.crop((0,110,400,540))
+
+
+DOT_POS = (SIZE[0]-96, SIZE[1]-52)
+
+
+def indicator(phase):
+    tile = Image.new('RGB', (60, 16), INK)
+    draw = ImageDraw.Draw(tile)
+    for i in range(3):
+        strength = (1 + math.cos(math.tau * (phase / 18 - i / 3))) / 2
+        color = tuple(round(a+(b-a)*strength) for a,b in zip((53,83,89),(137,198,179)))
+        x = 10 + 20*i
+        draw.ellipse((x-5,3,x+5,13), color)
+    return tile
 
 
 def background(text):
@@ -87,9 +97,11 @@ def background(text):
     return img
 
 
-def render(text, blink=False, mood=0):
+def render(text, blink=False, mood=0, phase=None):
     img = background(text)
-    img.paste(face(blink,mood,0,0,-1),(0 if text else 420,110))
+    img.paste(face(blink,mood,0,0),(0 if text else 420,110))
+    if phase is not None:
+        img.paste(indicator(phase),DOT_POS)
     return img
 
 
@@ -106,6 +118,7 @@ def rgb565(img):
 
 def show(present, seconds, model, online):
     history = recall()
+    indicators = [packed(indicator(i)) for i in range(18)]
     traits = Disposition(INTERESTS)
     if not traits.updated:
         for item in history[-8:]:
@@ -127,7 +140,7 @@ def show(present, seconds, model, online):
         if awake != last:
             last = awake
             due = now
-            text = ''
+            text = history[-1] if awake and history else ''
             base = packed(background(text))
             previous = None
             blink_at = now+random.uniform(3,6)
@@ -140,26 +153,31 @@ def show(present, seconds, model, online):
                 print(type(exc).__name__,flush=True)
                 candidate = ''
             practical = isinstance(candidate, KeywordText)
-            text = candidate if valid(candidate, history, hour, practical) else ''
-            if text:
+            if candidate and valid(candidate, history, hour, practical):
+                text = candidate
                 remember(history,text)
                 traits.observe(text,time.time())
-            print(time.strftime('%H:%M:%S'),model,"[displayed]" if text else "[silent]",flush=True)
+                base = packed(background(text))
+                previous = None
+                status = '[keyword]' if practical else '[displayed]'
+            else:
+                status = '[held]' if text else '[silent]'
+            print(time.strftime('%H:%M:%S'), model, status, flush=True)
             due = now+seconds
             future = submit(min(55,max(12,seconds-1)))
-            base = packed(background(text))
-            previous = None
         if awake and now >= blink_at:
             closed = not closed
             blink_at = now + (0.18 if closed else random.uniform(3,6))
         t = now-started
         mood = traits.mood if awake and time.time()<traits.until else 0
         gaze, angle, bob = motion(t,mood) if awake else (0,0,0)
-        dots = int(t*3)%3 if awake and not text and not future.done() else -1
+        dots = int(t*10)%18 if awake and not future.done() else -1
         pose = (closed,mood,gaze,angle,dots,bob)
         if pose != previous:
             frame = base.copy()
-            frame.paste(packed(face(*pose[:5])),(0 if text else 420,110+bob))
+            frame.paste(packed(face(*pose[:4])),(0 if text else 420,110+bob))
+            if dots >= 0:
+                frame.paste(indicators[dots], DOT_POS)
             present(frame.tobytes())
             previous = pose
         STOP.wait(max(.01, .1-(time.monotonic()-now)) if awake else 2)

@@ -61,3 +61,39 @@ class GenerationTests(unittest.TestCase):
                 remember(history,'光と音の記憶だ。')
             self.assertEqual(len(recall()),24)
             self.assertIn('光と音の記憶だ。',prompt_for(recall(),False))
+
+
+class HoldTests(unittest.TestCase):
+    def test_corner_only(self):
+        from screen import DOT_POS
+        from PIL import ImageChops
+        old = render('テストの一言。')
+        new = render('テストの一言。',phase=0)
+        x,y = DOT_POS
+        self.assertEqual(ImageChops.difference(old,new).getbbox(),(x+5,y+3,x+56,y+14))
+        self.assertGreater(y,600)
+
+    def test_hold_retry_replace_sleep(self):
+        from concurrent.futures import Future
+        import screen
+        frames = []
+        old, new = '風が吹いている。','星がきれいだな。'
+        first, second, pending = Future(),Future(),Future()
+        second.set_result(new)
+        def present(data):
+            frames.append(data)
+            if len(frames)==1:
+                first.set_result('')
+        with patch.object(screen,'STOP') as stop, patch.object(screen,'active',side_effect=[True,True,True,False]), \
+             patch.object(screen,'recall',return_value=[old]), patch.object(screen,'remember') as remember, \
+             patch.object(screen,'Disposition') as traits, patch.object(screen,'ThreadPoolExecutor') as pool, \
+             patch.object(screen,'motion',return_value=(0,0,0)), patch.object(screen.time,'monotonic',side_effect=[0,0,0,1,1,62,62,63,63]):
+            stop.is_set.side_effect=[False]*4+[True]
+            traits.return_value.until=0
+            pool.return_value.submit.side_effect=[first,second,pending]
+            screen.show(present,60,'1.5',False)
+            remember.assert_called_once_with([old],new)
+            self.assertEqual(frames[0],rgb565(render(old,phase=0)))
+            self.assertEqual(frames[1],rgb565(render(old)))
+            self.assertEqual(frames[2],rgb565(render(new,True,phase=620%18)))
+            self.assertEqual(frames[3],rgb565(render('',True)))

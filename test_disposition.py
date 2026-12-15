@@ -5,7 +5,7 @@ from unittest.mock import patch
 from disposition import Disposition, HALF_LIFE, MOOD_SECONDS, motion
 from curiosity import choose, INTERESTS
 from mind import prompt_for
-from screen import face
+from screen import indicator
 
 
 class DispositionTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class DispositionTests(unittest.TestCase):
             self.assertGreater(len(set(poses)),12)
             self.assertGreater(max(x for x,_,_ in poses),0)
             self.assertLess(min(x for x,_,_ in poses),0)
-        self.assertNotEqual(face(False,0,0,0,0).tobytes(),face(False,0,0,0,-1).tobytes())
+        self.assertNotEqual(indicator(0).tobytes(),indicator(6).tobytes())
 
     def test_bad_file(self):
         self.path.write_text('invalid')
