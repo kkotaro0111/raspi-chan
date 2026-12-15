@@ -1,6 +1,6 @@
 """Generate local, short Japanese thoughts. Only displayed text enters memory."""
 from datetime import datetime
-from private_io import run_prompt, save_json
+from private_io import DATA, run_prompt, save_json
 from keyword_search import grounded, evidence
 from difflib import SequenceMatcher
 import json
@@ -13,7 +13,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
-MEMORY = ROOT / 'thoughts.json'
+MEMORY = DATA / 'thoughts.json'
 PERSONA = 'ぼくは双葉の妖精。小さな光や音を集めるのが好き。日本語で素朴につぶやく。'
 META = re.compile('常体|敬語|十五文字|参考資料|資料による|プロンプト|指示に|文字以内')
 PERIODS = ('朝', '昼', '午後', '夕方', '夜')
@@ -78,6 +78,8 @@ def prompt_for(history, retry, plan=None):
         context += f' 体感={"ぽかぽか" if temp >= 50 else "ほんのり暖かい"}'
     context += "】"
     if plan:
+        if plan.get('name'):
+            context += f"ぼくの名前は{plan['name']}。"
         focus = plan["focus"]
         mood = plan["mood"]
         if retry:

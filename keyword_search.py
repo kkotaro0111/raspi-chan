@@ -7,11 +7,11 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from private_io import save_json
+from private_io import DATA, save_json
 from web_search import search
 
 FILE = Path(__file__).with_name('keywords.txt')
-STATE = FILE.with_name('keyword_history.json')
+STATE = DATA / 'keyword_history.json'
 
 
 def config():

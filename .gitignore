@@ -33,3 +33,6 @@
 !/keyword_search.py
 !/practical.gbnf
 !/test_keywords.py
+!/settings.py
+!/config.example.toml
+!/test_settings.py

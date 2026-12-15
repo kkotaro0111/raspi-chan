@@ -1,17 +1,16 @@
 """Choose public search terms locally. Never send conversation or model output."""
 import json
-from private_io import save_json
+from private_io import DATA, save_json
 import random
 import re
 import sys
 import time
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from web_search import search
 import keyword_search
 
-STATE = Path(__file__).resolve().parent / 'curiosity.json'
+STATE = DATA / 'curiosity.json'
 INTERVAL = 30 * 60
 # Public subjects and related interests. Only the keys can become search terms.
 INTERESTS = {
@@ -64,10 +63,10 @@ def excerpt(snippet, subject=""):
     return ''
 
 
-def discover(history, scores=None):
+def discover(history, scores=None, interval=INTERVAL):
     rows = load()
     now = time.time()
-    if rows and now - rows[-1]['time'] < INTERVAL:
+    if rows and now - rows[-1]['time'] < interval:
         last = rows[-1]
         if (last.get('note') and not last.get('candidate') and not last.get('retried')
                 and 0 <= now-last['time'] < 600):
@@ -97,7 +96,7 @@ def discover(history, scores=None):
     return None
 
 
-def next_thought(history, model, budget, stop, online, plan=None):
+def next_thought(history, model, budget, stop, online, plan=None, interval=INTERVAL):
     from mind import create
     start = time.monotonic()
     source = None
@@ -105,7 +104,7 @@ def next_thought(history, model, budget, stop, online, plan=None):
         try:
             source = keyword_search.discover()
             if source is None:
-                source = discover(history, (plan or {}).get("scores"))
+                source = discover(history, (plan or {}).get("scores"), interval)
         except Exception as exc:
             print('search unavailable:',type(exc).__name__,file=sys.stderr)
     remaining = budget-(time.monotonic()-start)

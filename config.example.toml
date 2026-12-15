@@ -1,0 +1,17 @@
+# HDMI 版専用。config.toml にコピーして編集し、再起動します。
+[display]
+wake_hour = 9
+sleep_hour = 21
+interval_seconds = 60
+
+[llm]
+model = "1.5"
+
+[web]
+# true にすると検索語が Yahoo! JAPAN に送られます。
+enabled = false
+search_interval_minutes = 30
+
+[character]
+# 空欄なら名前を指定しません。
+name = ""

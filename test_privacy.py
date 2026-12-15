@@ -30,9 +30,8 @@ class PrivacyTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text()),['sample'])
 
     def test_default_offline(self):
-        with patch('sys.argv',['screen.py']), patch('screen.private_display'), patch('screen.show') as show, patch('screen.signal.signal'), patch('screen.fcntl.flock'), patch('builtins.open'):
-            screen.main()
-            self.assertFalse(show.call_args.args[-1])
+        with patch('screen.load_settings', return_value=screen.Settings()):
+            self.assertFalse(screen.parse_options([])[0].web)
 
     def test_cli_command_block(self):
         with self.assertRaises(ValueError):

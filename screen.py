@@ -10,7 +10,8 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
-from companion import active
+from settings import Settings, load_settings
+from private_io import prepare_data
 from keyword_search import KeywordText
 from mind import recall, remember, valid
 from curiosity import next_thought, INTERESTS
@@ -116,7 +117,11 @@ def rgb565(img):
     return packed(img).tobytes()
 
 
-def show(present, seconds, model, online):
+def active(hour, settings):
+    return settings.wake_hour <= hour < settings.sleep_hour
+
+
+def show(present, seconds, model, online, settings=Settings()):
     history = recall()
     indicators = [packed(indicator(i)) for i in range(18)]
     traits = Disposition(INTERESTS)
@@ -127,7 +132,9 @@ def show(present, seconds, model, online):
 
     def submit(budget):
         plan = traits.plan(time.time())
-        return pool.submit(next_thought,history.copy(),model,budget,STOP,online,plan)
+        plan['name'] = settings.name
+        return pool.submit(next_thought, history.copy(), model, budget, STOP,
+                           online, plan, settings.search_interval_minutes * 60)
 
     last = None
     future = None
@@ -136,7 +143,7 @@ def show(present, seconds, model, online):
     while not STOP.is_set():
         now = time.monotonic()
         hour = time.localtime().tm_hour
-        awake = active(hour)
+        awake = active(hour, settings)
         if awake != last:
             last = awake
             due = now
@@ -183,24 +190,37 @@ def show(present, seconds, model, online):
         STOP.wait(max(.01, .1-(time.monotonic()-now)) if awake else 2)
 
 
-def main():
+def parse_options(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--seconds',type=int,default=60)
-    parser.add_argument('--model',choices=['0.5','1.5'],default='1.5')
-    parser.add_argument('--web',action='store_true',help='自動Web検索を有効にする')
+    try:
+        settings = load_settings()
+    except (OSError, ValueError):
+        parser.error('config.toml の形式・値・権限を確認してください')
+    parser.add_argument('--seconds',type=int,default=settings.interval_seconds)
+    parser.add_argument('--model',choices=['0.5','1.5'],default=settings.model)
+    web = parser.add_mutually_exclusive_group()
+    web.add_argument('--offline', dest='web', action='store_false')
+    parser.set_defaults(web=settings.enabled)
+    web.add_argument('--web',action='store_true',help='自動Web検索を有効にする')
     parser.add_argument('--preview',action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.seconds < 5:
+        parser.error('5秒以上を指定してください')
+    return args, settings
+
+
+def main():
+    args, settings = parse_options()
     if args.preview:
         render(next(iter(reversed(recall())),'')).save(ROOT/'preview.png')
         return
-    if args.seconds < 5:
-        parser.error('5秒以上を指定してください')
     for sig in (signal.SIGTERM,signal.SIGINT):
         signal.signal(sig,lambda *_:STOP.set())
     with open('/dev/fb0','rb',buffering=0) as dev:
         fcntl.flock(dev,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        prepare_data()
         with private_display() as present:
-            show(present,args.seconds,args.model,args.web)
+            show(present,args.seconds,args.model,args.web,settings)
 
 
 if __name__ == '__main__':

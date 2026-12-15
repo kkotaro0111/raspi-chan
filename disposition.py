@@ -1,13 +1,12 @@
 """Time-based preferences and mood for the HDMI companion."""
 import json
-from private_io import save_json
+from private_io import DATA, save_json
 import math
 import random
 import sys
-from pathlib import Path
 from personality import expression
 
-STATE = Path(__file__).with_name('disposition.json')
+STATE = DATA / 'disposition.json'
 MOODS = ('穏やか', 'ごきげん', '好奇心')
 HALF_LIFE = 3 * 3600
 MOOD_SECONDS = 180
